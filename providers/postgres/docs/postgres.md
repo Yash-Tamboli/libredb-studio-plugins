@@ -82,6 +82,22 @@ The first connection to each server identity in a Studio process still runs the 
 Behind a connection pooler or load balancer that routes the same endpoint to different backend servers, endpoint-based cache keys cannot guarantee identical backend identity, though differing `version()` texts still separate heterogeneous backends.
 Under the agent read-only profile, no maintenance probes are executed and the cache is neither read nor populated.
 
+## Transactional DDL detection
+
+Each session uses the full result of the existing `SELECT version() as version` before the maintenance cache lookup, including on a cache hit.
+Detection adds no queries, reads no settings and creates no objects.
+It does not change ordinary transaction support or DML rollback.
+
+The session omits `transactionalDdl` only for a recognised PostgreSQL build string.
+After `PostgreSQL` and a numeric release, the Unix form gives the build target, compiler and bit width, and the Windows form gives the Visual C++ build and bit width.
+An optional tag after the release may name Debian or Ubuntu with its package version, Homebrew, Postgres.app or a lowercase hexadecimal revision of 7 to 40 digits.
+The full text must contain no control characters or markers for CockroachDB, YugabyteDB (including `-YB-`), RisingWave, Materialize, Cloudberry or Greenplum.
+A server that reports exactly the same text as native PostgreSQL cannot be distinguished this way.
+
+All other sessions state `transactionalDdl: "not-guaranteed"`, including CockroachDB and YugabyteDB regardless of settings, failed or inconclusive reads, and the agent read-only profile, which skips this probe.
+See the [measurements and agreed policy](https://github.com/libredb/libredb-studio/issues/3870#issuecomment-8077796945).
+The fixtures in `tests/unit/transactional-ddl.test.ts` cite each build string, including Aurora, RDS, Azure Database for PostgreSQL, Google Cloud SQL, Neon and Supabase.
+
 ## What it refuses
 
 - The answer of a text holding a `COPY ... TO STDOUT`: the statement runs, but its rows come outside a query result.
