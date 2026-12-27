@@ -233,6 +233,7 @@ When `transactionalDdl` is absent, existing manifest behaviour remains unchanged
 The member is withdrawal-only: it grants no capability that the manifest did not offer, and it leaves ordinary transaction support (`calls.console.transaction`) independent.
 When it is stated, consumers must not promise DDL rollback based solely on static manifest declarations, though they may keep ordinary transactions offered unless `calls.console.transaction` is withdrawn separately.
 Consumers read it by own data descriptor with `transactionalDdlNotGuaranteed` from `@libredb/provider-sdk/calls`.
+A host that does not know `transactionalDdl` refuses the session's `open`, so a package states it only once the LibreDB Studio it runs in is released with an SDK that has it.
 
 ### The record
 
