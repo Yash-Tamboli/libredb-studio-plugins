@@ -845,9 +845,9 @@ describe("the manifest schema", () => {
     // keyboard and a dialog with no field condition leave the member out (#3247); so do a connection string with no
     // dialog box, scheme or paste, a paste that names no reader, a URL form that fills no user or database, a scheme
     // that sets no TLS mode, a field whose references are not resolved and a dialog with no label, hint, placeholder,
-    // choices, order or absent value, a connection string no seed check reads and a field rule that refuses
-    // no blank field or states no format (#3252), and a field rule that checks no length and a connection string that
-    // names no local file (#3253).
+    // choices, order, absent value or container field, a connection string no seed check reads and a field rule that
+    // refuses no blank field or states no format (#3252), and a field rule that checks no length and a connection string
+    // that names no local file (#3253).
     expect(optional("connectionStringOffer")).toEqual(["accepted", "dialogOffersUri", "paste", "scheme", "seedCheck"]);
     expect(optional("fieldRule")).toEqual(["charRange", "format", "required"]);
     expect(optional("connectionStringReaderPaste")).toEqual(["catchAll"]);
@@ -863,6 +863,7 @@ describe("the manifest schema", () => {
     expect(optional("declaredFieldDialog")).toEqual(["advanced", "icon"]);
     expect(optional("connectionDialog")).toEqual([
       "absentValues",
+      "containerField",
       "hints",
       "labels",
       "options",
@@ -870,9 +871,9 @@ describe("the manifest schema", () => {
       "placeholders",
       "shownWhen",
     ]);
-    // A discovery variant recognised by no image or by no env key, and a host endpoint scheme with no default port, leave
-    // the member out (#3252).
-    expect(optional("discoveryVariant")).toEqual(["envMatch", "images"]);
+    // A discovery variant recognised by no image or by no env key, or connecting without TLS, and a host endpoint
+    // scheme with no default port, leave the member out (#3252).
+    expect(optional("discoveryVariant")).toEqual(["envMatch", "images", "tls"]);
     expect(optional("hostEndpointScheme")).toEqual(["defaultPort"]);
     // A container whose command names no password variable, a resource discovery whose function refuses by no reason of
     // its own, and a resource kind, Service, Secret, user list or field that states nothing there leave the member out.

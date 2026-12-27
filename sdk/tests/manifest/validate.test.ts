@@ -11088,6 +11088,159 @@ describe("an engine that reaches the whole server when its server-level field is
       `The server level at ${SERVER_LEVEL} is stated for an engine that opens a local file, which has no server to reach.`,
     );
   });
+
+  describe("whose dialog names the field the server's list fills", () => {
+    const CONTAINER_FIELD = "/engines/0/connection/dialog/containerField";
+    /** `serverLevel()` with `database` as the dialog's container field, then `edit`. */
+    const listed = (edit: (m: Json) => void = () => {}) =>
+      serverLevel((m) => {
+        dialogOf(m).containerField = "database";
+        edit(m);
+      });
+    const withoutDatabase = (m: Json) => {
+      connectionOf(m).fields = connectionOf(m).fields.filter((field: string) => field !== "database");
+    };
+
+    test("a container field is admitted beside a server level that names it, and on container levels alone", () => {
+      expect(refusalsFor(listed())).toEqual([]);
+      expect(refusalsFor(listed((m) => delete connectionOf(m).serverLevel))).toEqual([]);
+      // The server level lists its databases above a model that states no container level.
+      expect(refusalsFor(listed((m) => (objectsOf(m).containerLevels = [])))).toEqual([]);
+      // A field the engine declares for itself names a database as the server level's may.
+      const declared = listed((m) => {
+        declaring(m, "tenantDatabase");
+        connectionOf(m).serverLevel.field = "tenantDatabase";
+        dialogOf(m).containerField = "tenantDatabase";
+      });
+      expect(refusalsFor(declared)).toEqual([]);
+    });
+
+    test("a container field that no list could fill is refused by its own code", () => {
+      const cases: [SchemaRefusalRule, (m: Json) => void][] = [
+        [
+          "field-undeclared",
+          (m) => {
+            delete connectionOf(m).serverLevel;
+            withoutDatabase(m);
+          },
+        ],
+        [
+          "container-field-role",
+          (m) => {
+            delete connectionOf(m).serverLevel;
+            dialogOf(m).containerField = "host";
+          },
+        ],
+        [
+          "container-field-required",
+          (m) => (connectionOf(m).fieldRules = [{ field: "database", required: "Name a database." }]),
+        ],
+        [
+          "container-field-server-level",
+          (m) => {
+            declaring(m, "tenantDatabase");
+            connectionOf(m).serverLevel.field = "tenantDatabase";
+          },
+        ],
+        [
+          "container-field-local-file",
+          (m) => {
+            delete connectionOf(m).serverLevel;
+            connectionOf(m).opensLocalFile = true;
+          },
+        ],
+        [
+          "container-field-model-unstated",
+          (m) => {
+            delete connectionOf(m).serverLevel;
+            objectsOf(m).containerLevels = [];
+          },
+        ],
+        [
+          "container-field-model-unstated",
+          (m) => {
+            delete connectionOf(m).serverLevel;
+            m.calls.objects.tree = "not-offered";
+          },
+        ],
+      ];
+      for (const [code, edit] of cases) {
+        expect(refusalsFor(listed(edit))).toEqual([refusal(code, CONTAINER_FIELD)]);
+      }
+    });
+
+    test("an undeclared container field, and an engine with several reasons to list nothing, are refused once", () => {
+      const nothingToList = (m: Json) => {
+        delete connectionOf(m).serverLevel;
+        objectsOf(m).containerLevels = [];
+        m.calls.objects.tree = "not-offered";
+      };
+      expect(refusalsFor(listed(nothingToList))).toEqual([refusal("container-field-model-unstated", CONTAINER_FIELD)]);
+      const undeclared = listed((m) => {
+        nothingToList(m);
+        withoutDatabase(m);
+        connectionOf(m).opensLocalFile = true;
+      });
+      expect(refusalsFor(undeclared)).toEqual([refusal("field-undeclared", CONTAINER_FIELD)]);
+      // An engine that states no object model lists nothing either.
+      const unmodelled = manifest((m) => (dialogOf(m).containerField = "database"));
+      expect(refusalsFor(unmodelled)).toEqual([refusal("container-field-model-unstated", CONTAINER_FIELD)]);
+    });
+
+    test("a field rule that does not require the container field leaves it admitted", () => {
+      const formatted = listed((m) => {
+        connectionOf(m).fieldRules = [
+          fieldRule("database", { format: format("^[a-z]+$") }),
+          fieldRule("host", { required: "Name a host." }),
+        ];
+      });
+      expect(refusalsFor(formatted)).toEqual([]);
+    });
+
+    test("a declaration read without its package's offers is held to every rule but the model's", () => {
+      const untreed = listed((m) => {
+        delete connectionOf(m).serverLevel;
+        m.calls.objects.tree = "not-offered";
+      });
+      expect(validator.validateEngine(untreed.engines[0]).admitted).toBe(true);
+      const misplaced = listed((m) => {
+        delete connectionOf(m).serverLevel;
+        dialogOf(m).containerField = "host";
+      });
+      expect(validator.validateEngine(misplaced.engines[0])).toEqual({
+        admitted: false,
+        refusals: [refusal("container-field-role", "/connection/dialog/containerField")],
+      });
+    });
+
+    test("each refusal of a container field has its sentence", () => {
+      const sentences: [SchemaRefusalRule, string][] = [
+        [
+          "container-field-role",
+          `The container field at ${CONTAINER_FIELD} is not one that names a database on the server: database of the contract's vocabulary, or a field the engine declares as its agent identity and outside its server fingerprint.`,
+        ],
+        [
+          "container-field-required",
+          `The container field at ${CONTAINER_FIELD} is required by a field rule, so nobody could ask for its list before typing a name.`,
+        ],
+        [
+          "container-field-server-level",
+          `The container field at ${CONTAINER_FIELD} is not the server level's field, which is the one the server's list of databases fills.`,
+        ],
+        [
+          "container-field-local-file",
+          `The container field at ${CONTAINER_FIELD} is stated for an engine that opens a local file, which has no server to list databases from.`,
+        ],
+        [
+          "container-field-model-unstated",
+          `The container field at ${CONTAINER_FIELD} is stated for an engine with nothing to list: it states neither a container level nor a server level, or its package does not offer objects.tree.`,
+        ],
+      ];
+      for (const [code, sentence] of sentences) {
+        expect(refusalSentence(refusal(code, CONTAINER_FIELD))).toBe(sentence);
+      }
+    });
+  });
 });
 
 describe("proxy variables", () => {
@@ -12195,6 +12348,42 @@ describe("an engine's container discovery", () => {
     ]);
   });
 
+  test("a variant's TLS mode is optional, held to the TLS mode vocabulary, and refused as discovery-tls-mode-unlisted when the engine does not list it", () => {
+    const withTls = (modes: readonly string[], first?: unknown, second?: unknown) =>
+      discovering(
+        (d) => {
+          if (first !== undefined) d.variants[0].tls = first;
+          if (second !== undefined) d.variants[1].tls = second;
+        },
+        (m) => {
+          connectionOf(m).tls = { modes };
+        },
+      );
+
+    expect(refusalsFor(withTls(["disable", "require"]))).toEqual([]);
+    const admitted = withTls(["disable", "require"], "require", "disable");
+    expect(refusalsFor(admitted)).toEqual([]);
+    expect(validator.validateEngine(admitted.engines[0]).admitted).toBe(true);
+
+    expect(refusalsFor(withTls(["disable", "require"], null))).toEqual([
+      refusal("default-stated", `${at}/variants/0/tls`),
+    ]);
+    expect(refusalsFor(withTls(["disable", "require"], "preferred"))).toEqual([
+      refusal("value-not-allowed", `${at}/variants/0/tls`),
+    ]);
+
+    const unlisted = withTls(["disable"], "require");
+    expect(refusalsFor(unlisted)).toEqual([refusal("discovery-tls-mode-unlisted", `${at}/variants/0/tls`)]);
+    expect(validator.validateEngine(unlisted.engines[0])).toEqual({
+      admitted: false,
+      refusals: [refusal("discovery-tls-mode-unlisted", "/discovery/variants/0/tls")],
+    });
+    expect(refusalsFor(withTls([], "require", "disable"))).toEqual([
+      refusal("discovery-tls-mode-unlisted", `${at}/variants/0/tls`),
+      refusal("discovery-tls-mode-unlisted", `${at}/variants/1/tls`),
+    ]);
+  });
+
   test("an image is a repository path as discovery parses it: no tag, digest or registry host, and no library namespace", () => {
     const image = (value: string) => discovering((d) => (d.variants[1].images = [value]));
     for (const value of ["redis", "my.image", "eqalpha/keydb", "a/b/c", "timescale/timescaledb-ha", "a__b/c_d.e"]) {
@@ -12312,6 +12501,7 @@ describe("an engine's container discovery", () => {
         "discovery-env-match-duplicate",
         "discovery-label-duplicate",
         "discovery-variant-unmatched",
+        "discovery-tls-mode-unlisted",
       ].map((rule) => refusalSentence(refusal(rule as SchemaRefusalRule, "/engines/0/discovery"))),
     ).toEqual([
       "The container discovery at /engines/0/discovery is stated for an engine whose connection states no default port, which is the port Studio connects a discovered container on.",
@@ -12320,6 +12510,7 @@ describe("an engine's container discovery", () => {
       "The env match at /engines/0/discovery repeats a key an earlier variant of the manifest matches on, so one container would be recognised twice.",
       "The variant label at /engines/0/discovery repeats the label of an earlier variant of the engine.",
       "The variant at /engines/0/discovery lists no image and states no env match, so no container is ever recognised as it.",
+      "The variant TLS mode at /engines/0/discovery is not one of the engine's TLS modes.",
     ]);
   });
 });
@@ -14924,6 +15115,11 @@ describe("the optional facts of the connection", () => {
       "dialog/absentValues",
       (m) => (connectionOf(m).dialog = labelledDialog()),
       (m) => (connectionOf(m).dialog = labelledDialog({ absentValues: [] })),
+    ],
+    [
+      "dialog/containerField",
+      (m) => (connectionOf(m).dialog = labelledDialog()),
+      (m) => (connectionOf(m).dialog = labelledDialog({ containerField: null })),
     ],
     [
       "readsTrustMaterial",
