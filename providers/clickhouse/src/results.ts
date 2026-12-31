@@ -41,6 +41,7 @@ import {
   type ClickHousePartsResult,
   type ClickHouseQueryResult,
   type ClickHouseRow,
+  type ClickHouseStatementStats,
   ClickHouseTransportError,
 } from "./transport";
 
@@ -203,7 +204,8 @@ interface EnvelopeColumn {
 interface ClickHouseJsonEnvelope {
   meta?: unknown;
   data?: unknown;
-  statistics?: { elapsed?: unknown };
+  rows?: unknown;
+  statistics?: { elapsed?: unknown; rows_read?: unknown; bytes_read?: unknown };
   /**
    * The exception a statement failed with, in the words it has behind a fence, written by a server whose
    * `http_write_exception_in_output_format` is on: the envelope then ends as a complete one does, under status 200 where
@@ -211,19 +213,20 @@ interface ClickHouseJsonEnvelope {
    */
   exception?: unknown;
   /**
-   * Added by the server whenever the statement carries a LIMIT. Not surfaced:
-   * nothing reads it.
+   * Added by the server whenever the statement carries a LIMIT, stated after its rows.
    */
-  rows_before_limit_at_least?: number;
+  rows_before_limit_at_least?: unknown;
 }
 
 /** What the summary header told us, with nulls where it told us nothing usable. */
 interface ResponseSummary {
   mutationCount: number;
   elapsedMs: number | null;
+  /** The statement's own counters, each present only where the header stated one. */
+  stats: ClickHouseStatementStats;
 }
 
-const NO_SUMMARY: ResponseSummary = { mutationCount: 0, elapsedMs: null };
+const NO_SUMMARY: ResponseSummary = { mutationCount: 0, elapsedMs: null, stats: {} };
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -245,6 +248,60 @@ function toCount(value: unknown): number {
   return Number.isFinite(count) ? count : 0;
 }
 
+/** A counter the server states as a decimal string or number, or undefined where it states none usable (zero included). */
+function statedCount(value: unknown): number | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  const count = Number(value);
+  return Number.isFinite(count) && count > 0 ? count : undefined;
+}
+
+/** The summary header's counters, each only where the header stated one. */
+function parseStats(summary: Record<string, unknown>): ClickHouseStatementStats {
+  const readRows = statedCount(summary.read_rows);
+  const readBytes = statedCount(summary.read_bytes);
+  const writtenRows = statedCount(summary.written_rows);
+  const writtenBytes = statedCount(summary.written_bytes);
+  const totalRowsToRead = statedCount(summary.total_rows_to_read);
+  const memoryUsageBytes = statedCount(summary.memory_usage);
+  return {
+    ...(readRows === undefined ? {} : { readRows }),
+    ...(readBytes === undefined ? {} : { readBytes }),
+    ...(writtenRows === undefined ? {} : { writtenRows }),
+    ...(writtenBytes === undefined ? {} : { writtenBytes }),
+    ...(totalRowsToRead === undefined ? {} : { totalRowsToRead }),
+    ...(memoryUsageBytes === undefined ? {} : { memoryUsageBytes }),
+  };
+}
+
+/** Figures of a finished answer: envelope for read/result rows, header for writes and expected rows. */
+function completeStats(summary: ResponseSummary, envelope: ClickHouseJsonEnvelope | null): ClickHouseStatementStats {
+  if (envelope === null) return summary.stats;
+  const header = summary.stats;
+  const readRows = statedCount(envelope.statistics?.rows_read);
+  const readBytes = statedCount(envelope.statistics?.bytes_read);
+  const resultRows = statedCount(envelope.rows);
+  const rowsBeforeLimitAtLeast = statedCount(envelope.rows_before_limit_at_least);
+  return {
+    ...(header.writtenRows === undefined ? {} : { writtenRows: header.writtenRows }),
+    ...(header.writtenBytes === undefined ? {} : { writtenBytes: header.writtenBytes }),
+    ...(header.totalRowsToRead === undefined ? {} : { totalRowsToRead: header.totalRowsToRead }),
+    ...(readRows === undefined ? {} : { readRows }),
+    ...(readBytes === undefined ? {} : { readBytes }),
+    ...(resultRows === undefined ? {} : { resultRows }),
+    ...(rowsBeforeLimitAtLeast === undefined ? {} : { rowsBeforeLimitAtLeast }),
+  };
+}
+
+/** Figures that stay true while rows are still coming: the header's write counts and expected rows only. */
+function streamingStats(summary: ResponseSummary): ClickHouseStatementStats {
+  const header = summary.stats;
+  return {
+    ...(header.writtenRows === undefined ? {} : { writtenRows: header.writtenRows }),
+    ...(header.writtenBytes === undefined ? {} : { writtenBytes: header.writtenBytes }),
+    ...(header.totalRowsToRead === undefined ? {} : { totalRowsToRead: header.totalRowsToRead }),
+  };
+}
+
 /**
  * The counters a write produces exist only in this header, and every value in it
  * is a STRING. A reverse proxy is free to drop or mangle it, so a missing or
@@ -259,6 +316,7 @@ function parseSummary(raw: string | undefined): ResponseSummary {
   return {
     mutationCount: toCount(summary.written_rows),
     elapsedMs: Number.isFinite(elapsedNs) ? elapsedNs / 1e6 : null,
+    stats: parseStats(summary),
   };
 }
 
@@ -460,6 +518,8 @@ function untabulated(summary: ResponseSummary, rawText: string | null): ClickHou
     fieldNames: null,
     columnTypes: null,
     executionTimeMs: executionTimeMs(summary, null),
+    // A statement's own FORMAT has no envelope to confirm the header's progress counters.
+    stats: rawText === null ? summary.stats : streamingStats(summary),
     mutationCount: summary.mutationCount,
     rawText,
   };
@@ -597,6 +657,7 @@ export function readResponse(response: ClickHouseResponse): ClickHouseQueryResul
     rows: keyedRows(envelope.data, columns),
     ...columns,
     executionTimeMs: executionTimeMs(summary, envelope),
+    stats: completeStats(summary, envelope),
     mutationCount: summary.mutationCount,
     rawText: null,
   };
@@ -936,6 +997,7 @@ export async function readInParts(
     rows,
     ...coming.columns,
     executionTimeMs: executionTimeMs(summary, coming.envelope),
+    stats: done ? completeStats(summary, coming.envelope) : streamingStats(summary),
     mutationCount: summary.mutationCount,
     rawText: null,
     coming: done ? null : coming,

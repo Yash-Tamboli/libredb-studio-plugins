@@ -23,6 +23,26 @@ import type { LookupSource, NetworkFailureKind } from "@libredb/provider-sdk/net
  */
 export type ClickHouseRow = Record<string, unknown>;
 
+/** What the server measured about one statement, from `X-ClickHouse-Summary` and the JSON envelope; absent where not reported. */
+export interface ClickHouseStatementStats {
+  /** Rows read from storage, all tables and subqueries included (`read_rows`). */
+  readRows?: number;
+  /** Bytes read from storage, uncompressed (`read_bytes`). */
+  readBytes?: number;
+  /** Rows written (`written_rows`). */
+  writtenRows?: number;
+  /** Bytes written, uncompressed (`written_bytes`). */
+  writtenBytes?: number;
+  /** Rows in the result (`rows` of the JSON envelope). */
+  resultRows?: number;
+  /** Rows the server expected the statement to read (`total_rows_to_read`). */
+  totalRowsToRead?: number;
+  /** Memory the statement used, in bytes (`memory_usage`, ClickHouse >= 25.11). */
+  memoryUsageBytes?: number;
+  /** Rows the server counted before a LIMIT cut the result (`rows_before_limit_at_least` of the JSON envelope). */
+  rowsBeforeLimitAtLeast?: number;
+}
+
 /**
  * Normalized outcome of one statement.
  *
@@ -58,6 +78,9 @@ export interface ClickHouseQueryResult {
   columnTypes: Record<string, string> | null;
 
   executionTimeMs: number;
+
+  /** The statement's counters from the summary header and the envelope; empty when the server sent none. */
+  stats: ClickHouseStatementStats;
 
   /**
    * How many rows the server says the statement changed.

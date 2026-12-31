@@ -213,9 +213,10 @@ describe("a tabular result", () => {
     expect(result.executionTimeMs).toBe(0);
   });
 
-  test("does not surface the row-count estimate a LIMIT adds", () => {
+  test("surfaces the row-count estimate a LIMIT adds as stats, never as a top-level member", () => {
     const result = readResponse(respond(SELECT_BODY, { headers: jsonHeaders() }));
 
+    expect(result.stats.rowsBeforeLimitAtLeast).toBe(2);
     expect(Object.keys(result).sort()).toEqual([
       "columnTypes",
       "executionTimeMs",
@@ -223,6 +224,7 @@ describe("a tabular result", () => {
       "mutationCount",
       "rawText",
       "rows",
+      "stats",
     ]);
   });
 
@@ -389,6 +391,152 @@ describe("the summary header", () => {
 
     expect(result.mutationCount).toBe(0);
     expect(result.executionTimeMs).toBe(0);
+  });
+});
+
+describe("the statement's statistics", () => {
+  test("reads the counters the summary header carries, each string a number, leaving its result counts out", () => {
+    const result = readResponse(
+      respond("", {
+        headers: {
+          "x-clickhouse-summary": JSON.stringify({
+            read_rows: "1000",
+            read_bytes: "4096",
+            written_rows: "2",
+            written_bytes: "8",
+            total_rows_to_read: "1000000",
+            result_rows: "3",
+            result_bytes: "27",
+            elapsed_ns: "58781261",
+            memory_usage: "1111711",
+          }),
+        },
+      }),
+    );
+
+    expect(result.stats).toEqual({
+      readRows: 1000,
+      readBytes: 4096,
+      writtenRows: 2,
+      writtenBytes: 8,
+      totalRowsToRead: 1000000,
+      memoryUsageBytes: 1111711,
+    });
+  });
+
+  test("reports only the counters the header gave, never a zero for one it did not", () => {
+    const result = readResponse(respond("", { headers: { "x-clickhouse-summary": summaryHeader() } }));
+
+    expect(result.stats).toEqual({ readRows: 2, writtenRows: 2 });
+  });
+
+  test("leaves a counter that is empty or not numeric out", () => {
+    const result = readResponse(
+      respond("", {
+        headers: {
+          "x-clickhouse-summary": JSON.stringify({ read_rows: "", read_bytes: "lots", memory_usage: "123" }),
+        },
+      }),
+    );
+
+    expect(result.stats).toEqual({ memoryUsageBytes: 123 });
+  });
+
+  test.each<[string, string]>([
+    ["malformed", "{not json"],
+    ["absent", ""],
+  ])("reports no counters when the header is %s", (_label, summary) => {
+    const result = readResponse(respond("", { headers: { "x-clickhouse-summary": summary } }));
+
+    expect(result.stats).toEqual({});
+  });
+
+  test("carries the counters on a tabular result and a write, keeping memory usage for writes only", () => {
+    const summary = JSON.stringify({
+      read_rows: "2",
+      read_bytes: "12",
+      memory_usage: "1111711",
+      elapsed_ns: "1000000",
+    });
+    const tabular = readResponse(respond(SELECT_BODY, { headers: jsonHeaders({ "x-clickhouse-summary": summary }) }));
+    const write = readResponse(respond("", { headers: { "x-clickhouse-summary": summary } }));
+
+    expect(tabular.stats).toEqual({
+      readRows: 2,
+      readBytes: 12,
+      resultRows: 1,
+      rowsBeforeLimitAtLeast: 2,
+    });
+    expect(write.stats).toEqual({ readRows: 2, readBytes: 12, memoryUsageBytes: 1111711 });
+  });
+
+  test("takes rows read, bytes read and result rows from the envelope, not a summary header written while streaming", () => {
+    const result = readResponse(
+      respond(
+        JSON.stringify({
+          meta: [{ name: "x", type: "UInt64" }],
+          data: [[1], [2], [3]],
+          rows: 3,
+          statistics: { elapsed: 0.1467, rows_read: 3_000_000, bytes_read: 52_888_890 },
+        }),
+        {
+          headers: jsonHeaders({
+            "x-clickhouse-summary": JSON.stringify({
+              read_rows: "81920",
+              read_bytes: "1474560",
+              written_rows: "0",
+              written_bytes: "0",
+              total_rows_to_read: "3000000",
+              result_rows: "0",
+              result_bytes: "0",
+              elapsed_ns: "5294407",
+              memory_usage: "5352530",
+            }),
+          }),
+        },
+      ),
+    );
+
+    expect(result.stats).toEqual({
+      readRows: 3_000_000,
+      readBytes: 52_888_890,
+      resultRows: 3,
+      totalRowsToRead: 3_000_000,
+    });
+  });
+
+  test("reports the envelope's result rows for a plain SELECT and drops its unknown zero counters", () => {
+    const result = readResponse(
+      respond(
+        JSON.stringify({
+          meta: [{ name: "name", type: "String" }],
+          data: [["INFORMATION_SCHEMA"], ["default"], ["information_schema"], ["system"]],
+          rows: 4,
+          statistics: { elapsed: 0.00116, rows_read: 4, bytes_read: 81 },
+        }),
+        {
+          headers: jsonHeaders({
+            "x-clickhouse-summary": JSON.stringify({
+              read_rows: "4",
+              read_bytes: "81",
+              written_rows: "0",
+              written_bytes: "0",
+              total_rows_to_read: "0",
+              result_rows: "0",
+              result_bytes: "0",
+              elapsed_ns: "1225560",
+              memory_usage: "1159927",
+            }),
+          }),
+        },
+      ),
+    );
+
+    expect(result.stats).toEqual({
+      readRows: 4,
+      readBytes: 81,
+      resultRows: 4,
+    });
   });
 });
 

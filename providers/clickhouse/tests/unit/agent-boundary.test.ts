@@ -57,6 +57,7 @@ function result(rows: Record<string, unknown>[], fieldNames: string[] | null = n
     fieldNames: fieldNames ?? Object.keys(rows[0] ?? {}),
     columnTypes: null,
     executionTimeMs: 1,
+    stats: {},
     mutationCount: 0,
     rawText: null,
   };

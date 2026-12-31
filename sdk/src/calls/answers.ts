@@ -138,6 +138,7 @@ import type {
   OverviewMetricUnit,
   PerformanceMetrics,
   PoolStats,
+  QueryStat,
   SessionActivity,
   SlowQuery,
   SlowQueryStats,
@@ -229,6 +230,7 @@ export const ANSWER_LIST_MAX = Object.freeze({
   consequences: 65_536,
   keys: 65_536,
   metrics: 12,
+  stats: 64,
 });
 
 /** The most UTF-16 code units each text of an overview metric may hold, as `String.length` counts them. */
@@ -236,6 +238,9 @@ export const OVERVIEW_METRIC_TEXT_MAX = Object.freeze({ id: 64, label: 64, value
 
 /** The members a warning can have: its message, and its optional code and severity. */
 const WARNING_MEMBERS: readonly string[] = Object.freeze(["message", "code", "severity"]);
+
+/** The bounds of a statement figure's texts, in UTF-16 code units, as `OVERVIEW_METRIC_TEXT_MAX` counts an overview's. */
+export const STAT_TEXT_MAX = Object.freeze({ key: 64, label: 120, value: 120, unit: 16, hint: 240 });
 
 /** The rules an object upload answer is refused by, one for each way its request may have changed the server. */
 type UploadAnswerRule =
@@ -525,6 +530,34 @@ const resultsForm: Form = guarded((value, pointer, out) => {
 /** The warning list: each warning (`warningForm`), bounded by `ANSWER_LIST_MAX.warnings` (`listForm`). */
 const warningListForm = listForm(warningForm, ANSWER_LIST_MAX.warnings, false);
 
+/** One `QueryStat` at `pointer`: a closed record whose texts fit their bounds and whose key is unique in `seen`. */
+function statForm(seen: Set<string>): Form {
+  const boundedText =
+    (max: number, filled: boolean): Form =>
+    (value, pointer, out) => {
+      if (typeof value !== "string" || value.length > max || (filled && value.length === 0)) refuse(out, pointer);
+    };
+  return recordForm<QueryStat>({
+    key: required((value, pointer, out) => {
+      if (typeof value !== "string" || value.length === 0 || value.length > STAT_TEXT_MAX.key || seen.has(value)) {
+        refuse(out, pointer);
+        return;
+      }
+      seen.add(value);
+    }),
+    label: required(boundedText(STAT_TEXT_MAX.label, true)),
+    value: required((value, pointer, out) => {
+      const valid =
+        (typeof value === "number" && Number.isFinite(value)) ||
+        (typeof value === "string" && value.length <= STAT_TEXT_MAX.value);
+      if (!valid) refuse(out, pointer);
+    }),
+    unit: optional(boundedText(STAT_TEXT_MAX.unit, false)),
+    hint: optional(boundedText(STAT_TEXT_MAX.hint, false)),
+    inline: optional(statedForm),
+  });
+}
+
 /**
  * Every way `answer`, what a console execute answered, is not readable where the host reads it, in this order: the
  * result list at `/results` (`resultsForm`); the execution time at `/executionTimeMs`, a finite non-negative number;
@@ -555,6 +588,7 @@ function executeAnswerRefusals(answer: unknown): readonly CallRefusal[] {
     if (warnings.kind === "data") warningListForm(warnings.value, "/warnings", out);
     else refuse(out, "/warnings");
   }
+  optionalAt(answer, "stats", "/stats", out, listForm(statForm(new Set<string>()), ANSWER_LIST_MAX.stats, false));
   return out.list;
 }
 

@@ -527,6 +527,76 @@ describe("checkExecuteAnswer", () => {
     expect(Object.keys(refused)).toEqual(["kind", "refusals"]);
   });
 
+  test("an execute answer's statement figures are read as a bounded list of closed records, and refused by pointer otherwise", () => {
+    const reads = { count: 0 };
+    const stat = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
+      key: "rowsRead",
+      label: "Rows read",
+      value: 3,
+      ...overrides,
+    });
+    const refusalsOf = (...stats: unknown[]): readonly CallRefusal[] => executeRefusals(answerOf({ stats }));
+
+    // Vacuity: a well-formed list passes — number and text values, with and without unit, hint and inline — and so do no stats.
+    expect(
+      refusalsOf(
+        stat(),
+        stat({ key: "bytesRead", label: "Bytes read", value: "27 B", unit: "B", inline: true }),
+        stat({ key: "rowsBeforeLimit", label: "Rows before limit", value: 1000, hint: "An estimate before LIMIT" }),
+        stat({ key: "elapsed", label: "Elapsed", value: 0.03, unit: "s" }),
+      ),
+    ).toEqual([]);
+    expect(refusalsOf()).toEqual([]);
+    expect(executeRefusals(answerOf({ stats: undefined }))).toEqual([]);
+    expect(executeRefusals(answerOf({}))).toEqual([]);
+
+    // Not a list, or behind an accessor, is refused at /stats, the getter never called.
+    for (const stats of [null, marker(), 1, { 0: stat() }, new (class Stats {})()]) {
+      expect(executeRefusals(answerOf({ stats }))).toEqual([unreadable("/stats")]);
+    }
+    expect(executeRefusals(withAccessor(answerOf(), "stats", reads, [stat()]))).toEqual([unreadable("/stats")]);
+
+    // An item that is no plain record is refused at its index.
+    for (const item of [null, 1, "rows", [], new (class Stat {})()]) {
+      expect(refusalsOf(item)).toEqual([unreadable("/stats/0")]);
+    }
+
+    // A key, label or value missing, an accessor or of the wrong type is refused at its own pointer.
+    expect(refusalsOf({ label: "Rows read", value: 1 })).toEqual([unreadable("/stats/0/key")]);
+    expect(refusalsOf({ key: "rowsRead", value: 1 })).toEqual([unreadable("/stats/0/label")]);
+    expect(refusalsOf({ key: "rowsRead", label: "Rows read" })).toEqual([unreadable("/stats/0/value")]);
+    expect(refusalsOf(stat({ key: "" }))).toEqual([unreadable("/stats/0/key")]);
+    expect(refusalsOf(stat({ key: "k".repeat(65) }))).toEqual([unreadable("/stats/0/key")]);
+    expect(refusalsOf(withAccessor(stat(), "key", reads, "k"))).toEqual([unreadable("/stats/0/key")]);
+    expect(refusalsOf(stat({ label: "" }))).toEqual([unreadable("/stats/0/label")]);
+    expect(refusalsOf(stat({ label: "l".repeat(121) }))).toEqual([unreadable("/stats/0/label")]);
+    for (const value of [Number.NaN, Number.POSITIVE_INFINITY, null, true, "v".repeat(121), { 1: 1 }]) {
+      expect(refusalsOf(stat({ value }))).toEqual([unreadable("/stats/0/value")]);
+    }
+    expect(refusalsOf(withAccessor(stat(), "value", reads, 1))).toEqual([unreadable("/stats/0/value")]);
+
+    // Unit and hint are optional text within their bounds.
+    for (const member of ["unit", "hint"]) {
+      for (const value of [1, null, true, "x".repeat(241), {}]) {
+        expect(refusalsOf(stat({ [member]: value }))).toEqual([unreadable(`/stats/0/${member}`)]);
+      }
+      expect(refusalsOf(withAccessor(stat(), member, reads, "x"))).toEqual([unreadable(`/stats/0/${member}`)]);
+    }
+
+    // Inline is optional exactly true, refused by pointer otherwise.
+    for (const value of [false, 0, "true", null]) {
+      expect(refusalsOf(stat({ inline: value }))).toEqual([unreadable("/stats/0/inline")]);
+    }
+    expect(refusalsOf(withAccessor(stat(), "inline", reads, true))).toEqual([unreadable("/stats/0/inline")]);
+
+    // A key outside the six is named, and a key stated twice is refused at the later key.
+    const extra = marker();
+    expect(refusalsOf(stat({ [extra]: 1 }))).toEqual([unreadable(`/stats/0/${extra}`, extra)]);
+    expect(refusalsOf(stat(), stat())).toEqual([unreadable("/stats/1/key")]);
+
+    expect(reads.count).toBe(0);
+  });
+
   test("an execute answer whose reading throws is refused at the pointer being read, and the check never throws", () => {
     // A revoked Proxy throws on every reading: as the answer, its result list, its first result, the first result's
     // columns, a column, the warning list and a warning.
@@ -534,6 +604,7 @@ describe("checkExecuteAnswer", () => {
       unreadable("/results"),
       unreadable("/executionTimeMs"),
       unreadable("/warnings"),
+      unreadable("/stats"),
     ]);
     expect(executeRefusals(answerOf({ results: revoked() }))).toEqual([unreadable("/results")]);
     expect(executeRefusals(answerOf({ results: [revoked()] }))).toEqual([
@@ -549,6 +620,7 @@ describe("checkExecuteAnswer", () => {
     ]);
     expect(executeRefusals(answerOf({ warnings: revoked() }))).toEqual([unreadable("/warnings")]);
     expect(executeRefusals(answerOf({ warnings: [{ message: "m" }, revoked()] }))).toEqual([unreadable("/warnings/1")]);
+    expect(executeRefusals(answerOf({ stats: revoked() }))).toEqual([unreadable("/stats")]);
 
     // A trap that throws while one member is read is refused at that member, and the answer's other members are read.
     const answer = new Proxy(answerOf({ executionTimeMs: marker() }), {

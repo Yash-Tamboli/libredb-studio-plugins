@@ -771,6 +771,25 @@ export interface ResultSource {
   close(): Promise<SourceEnd | void>;
 }
 
+/**
+ * One figure a provider reports about a statement's run: a stable key, a label for people, its value (a number, or
+ * text the provider formatted), and an optional unit and hint. The provider owns the labels, order and formatting.
+ */
+export interface QueryStat {
+  /** A short stable name of the figure, unique in its list. */
+  readonly key: string;
+  /** What a person reads: the figure's label. */
+  readonly label: string;
+  /** The figure itself: a number, or text the provider formatted (a byte size, a duration). */
+  readonly value: number | string;
+  /** An optional unit shown after the value (`rows`, `bytes`), where the value is a plain number. */
+  readonly unit?: string;
+  /** An optional sentence shown beside the figure: what it measures, or that it is an estimate. */
+  readonly hint?: string;
+  /** Marks a figure drawn in the compact readout instead of only on hover; the list's order does not decide it. */
+  readonly inline?: true;
+}
+
 /** What console execute answers. */
 export interface ExecuteAnswer {
   /** One source per result set, in the engine's order. */
@@ -788,6 +807,8 @@ export interface ExecuteAnswer {
    * same at every offset. The host offers a next page only where this is true and the session honours `offset`.
    */
   readonly pageApplied: boolean;
+  /** The provider's figures for the statement, in its order; absent where the engine reports none. */
+  readonly stats?: readonly QueryStat[];
   /**
    * Set when the provider applied a bound of its own. Where only the end of a result whose rows are still coming tells
    * it, its source says so as it closes (`SourceEnd`).
