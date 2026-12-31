@@ -3,8 +3,8 @@
  * composition (`src/provider.ts` `refinementOf`).
  *
  * Fixtures are split explicitly into four groups:
- * 1. Externally sourced real native and hosted PostgreSQL `version()` outputs.
- * 2. Externally sourced real incompatible or non-stock PostgreSQL-wire `version()` outputs.
+ * 1. Externally sourced real native, compatible and hosted PostgreSQL `version()` outputs.
+ * 2. Externally sourced real unrecognised or incompatible PostgreSQL-wire `version()` outputs.
  * 3. Existing repository fixtures and partial issue quotes (not presented as complete external measurements).
  * 4. Synthetic boundary, malformed, and spoofed-prefix cases.
  */
@@ -173,12 +173,6 @@ const REAL_NOT_GUARANTEED: readonly VersionFixture[] = [
     source: "https://github.com/cockroachdb/cockroach/issues/33729",
   },
   {
-    server: "YugabyteDB 2024.2.11.0 (PG 11.2)",
-    version:
-      "PostgreSQL 11.2-YB-2024.2.11.0-b0 on aarch64-unknown-linux-gnu, compiled by clang version 17.0.6 (https://github.com/yugabyte/llvm-project.git 9b881774e40024e901fc6f3d313607b071c08631), 64-bit",
-    source: "https://github.com/yugabyte/yugabyte-db/issues/5154",
-  },
-  {
     server: "YugabyteDB 2025.1.4.0 (PG 15.12)",
     version:
       "PostgreSQL 15.12-YB-2025.1.4.0-b0 on aarch64-unknown-linux-gnu, compiled by clang version 19.1.0 (https://github.com/yugabyte/llvm-project.git a2a6b655e14e7fa1fcf1011a6cb29cb8575249c0), 64-bit",
@@ -206,6 +200,9 @@ const REAL_NOT_GUARANTEED: readonly VersionFixture[] = [
     version: "PostgreSQL 13.14.0-RisingWave-3.1.1",
     source: "https://github.com/risingwavelabs/risingwave/issues/27991",
   },
+];
+
+const REAL_COMPATIBLE_BUILDS: readonly VersionFixture[] = [
   {
     server: "Cloudberry Database 1.5.2",
     version:
@@ -259,6 +256,11 @@ const REPOSITORY_AND_PARTIAL_FIXTURES: readonly VersionFixture[] = [
     version: "PostgreSQL 15.12-YB-2026.1.3.3-b0 on ...",
     source: "https://github.com/libredb/libredb-studio/issues/3870#issuecomment-8077796945",
   },
+  {
+    server: "YugabyteDB 2024.2.11.0 (partial version)",
+    version: "PostgreSQL 11.2-YB-2024.2.11.0-b0",
+    source: "https://github.com/yugabyte/yugabyte-db/issues/5154#issuecomment-5696694961",
+  },
 ];
 
 describe("classifyTransactionalDdl", () => {
@@ -276,19 +278,25 @@ describe("classifyTransactionalDdl", () => {
     },
   );
 
+  test.each(REAL_COMPATIBLE_BUILDS)("omits transactionalDdl for compatible build: $server ($source)", ({ version }) => {
+    expect(classifyTransactionalDdl(version)).toBeUndefined();
+  });
+
   test.each(REAL_NOT_GUARANTEED)(
-    "returns not-guaranteed for real incompatible or non-stock fixture: $server ($source)",
+    "returns not-guaranteed for real unrecognised or incompatible fixture: $server ($source)",
     ({ version }) => {
       expect(classifyTransactionalDdl(version)).toBe("not-guaranteed");
     },
   );
 
-  test("handles existing repository fixtures and the partial YugabyteDB quote from #3870", () => {
-    const [pgWin, crdb, ybRepo, ybPartial] = REPOSITORY_AND_PARTIAL_FIXTURES;
+  test("handles existing repository fixtures and partial YugabyteDB versions", () => {
+    const [pgWin, crdb, ybRepo, ...partialVersions] = REPOSITORY_AND_PARTIAL_FIXTURES;
     expect(classifyTransactionalDdl(pgWin.version)).toBeUndefined();
     expect(classifyTransactionalDdl(crdb.version)).toBe("not-guaranteed");
     expect(classifyTransactionalDdl(ybRepo.version)).toBe("not-guaranteed");
-    expect(classifyTransactionalDdl(ybPartial.version)).toBe("not-guaranteed");
+    for (const { version } of partialVersions) {
+      expect(classifyTransactionalDdl(version)).toBe("not-guaranteed");
+    }
   });
 
   test("returns not-guaranteed for synthetic missing, empty, malformed, unknown, and spoofed-prefix cases", () => {
@@ -311,6 +319,13 @@ describe("classifyTransactionalDdl", () => {
       "Materialize v26.44.1",
       "PostgreSQL 9.5-Materialize",
       "UnknownSQL 1.0",
+      "PostgreSQL 17.12 - Percona Server for PostgreSQLish 17.12.1 on linux, compiled by gcc, 64-bit",
+      "PostgreSQL 18.6 OrioleDB beta 19 PGTAG= on linux, compiled by gcc, 64-bit",
+      "PostgreSQL 18.6 OrioleDB beta 19 PGTAG=patches18 on linux, compiled by RisingWave, 64-bit",
+      "PostgreSQL 12.12 (Greenplum DatabaseX 7.1.0 build dev) on linux, compiled by gcc, 64-bit",
+      "PostgreSQL 14.4 (Apache Cloudberry 2.1.0 build dev) on linux, compiled by gcc, 64-bit compiled on unknown",
+      "PostgreSQL 15.20 (RaspbianX 15.20-0+deb12u1) on linux, compiled by gcc, 32-bit",
+      "PostgreSQL 15.20 on linux, compiled by Greenplum, 64-bit",
       "PostgreSQL 17.1 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 12.4.0, 64-bit\n",
       "PostgreSQL 17.1 on x86_64-pc-linux-gnu, compiled by vendor_yugabyte clang, 64-bit",
       "PostgreSQL 17.1 on x86_64-pc-linux-gnu, compiled by vendor_cockroachdb gcc, 64-bit",

@@ -4025,7 +4025,7 @@ export class PostgresSession {
 
   /**
    * `"not-guaranteed"` when the connected server cannot establish transactional DDL rollback from its `version()`
-   * response (or when no version was read), or `undefined` when recognized as stock native PostgreSQL.
+   * response (or when no version was read), or `undefined` for a recognised PostgreSQL or compatible build.
    */
   public transactionalDdl(): TransactionalDdlRefinement {
     return this.measuredTransactionalDdl;

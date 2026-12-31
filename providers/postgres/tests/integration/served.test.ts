@@ -280,6 +280,24 @@ describe("the open", () => {
     expect(fake.sent.some((sent) => sent.sql.startsWith("DO $probe$"))).toBe(false);
   });
 
+  // Prefixes from @cevheri's review of https://github.com/libredb/libredb-studio-plugins/pull/474.
+  // The PGTAG value, build details and compilation dates are synthetic.
+  test.each([
+    "PostgreSQL 17.12 - Percona Server for PostgreSQL 17.12.1 on x86_64-linux, compiled by gcc, 64-bit",
+    "PostgreSQL 18.6 OrioleDB beta 19 PGTAG=patches18_2 alpine:3.21+clang build:2026-09-23T12:00:00+00:00 on x86_64-linux, compiled by clang, 64-bit",
+    "PostgreSQL 12.12 (Greenplum Database 7.1.0 build dev) on x86_64-linux, compiled by gcc, 64-bit compiled on Dec 10 2026 12:00:00",
+    "PostgreSQL 14.4 (Apache Cloudberry 2.1.0-incubating build dev) on x86_64-linux, compiled by gcc, 64-bit compiled on Dec  1 2026 12:00:00",
+    "PostgreSQL 15.20 (Raspbian 15.20-0+deb12u1) on arm-linux-gnueabihf, compiled by gcc, 32-bit",
+  ])("open omits transactionalDdl for %s", async (version) => {
+    fake.serverVersion = version;
+    const { answer } = await opened(EDITOR);
+    const declaredCalls = composeCalls(manifest.calls as Calls);
+    expect(fake.sent.filter((sent) => sent.sql === "SELECT version() as version")).toHaveLength(1);
+    expect(Object.hasOwn(answer.refine ?? {}, "transactionalDdl")).toBe(false);
+    expect(checkRefinement(declaredCalls, answer.refine)).toEqual([]);
+    expect(sessionCalls(declaredCalls, answer.refine).console.transaction).toBe("offered");
+  });
+
   test("transactionalDdl is derived from the single open version() read without duplicate queries or withdrawing ordinary transactions", async () => {
     const declaredCalls = composeCalls(manifest.calls as Calls);
     const versionQueries = () => fake.sent.filter((sent) => sent.sql === "SELECT version() as version").length;

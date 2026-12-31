@@ -17,9 +17,9 @@
  * under, the object edit withdrawn (`calls.objects.edit`), since only routines accept edits; the explain grammar
  * the server accepts (`explain`): `postgres-json`, `postgres-text-analyze` (CockroachDB) or `postgres-text`
  * (Materialize, RisingWave), which the manifest declares beside it, or null where it explains none, which withdraws
- * Explain; and `transactionalDdl: "not-guaranteed"` whenever the server's `version()` response does not establish
- * stock native PostgreSQL (./transactional-ddl.ts), including under the read-only policy where no `version()` probe
- * runs. A server the maintenance probe could not read leaves the manifest's maintenance as declared, and a session
+ * Explain; and `transactionalDdl: "not-guaranteed"` when `version()` does not identify a recognised build
+ * (./transactional-ddl.ts), including under the read-only policy where no `version()` probe runs.
+ * A server the maintenance probe could not read leaves the manifest's maintenance as declared, and a session
  * under the read-only policy measures no explain grammar, so the declared one stands. A failed open ends the pool it
  * built.
  *
@@ -234,7 +234,7 @@ function sessionStateOf(session: PostgresSession): SessionState {
  * The refinement of an opened session: the placements of each maintenance operation the connect probe measured, in
  * the probe's order, the object edit withdrawn on a server that cannot run the edit's guard, the explain grammar the
  * probe measured (null where the server explains none), and `transactionalDdl: "not-guaranteed"` where the session
- * could not establish stock native PostgreSQL from `version()`; none where none of the four applies.
+ * could not identify a recognised build from `version()`. None where none of the four applies.
  */
 export function refinementOf(
   session: Pick<PostgresSession, "measuredMaintenance" | "routineGuard" | "explainFormat" | "transactionalDdl">,

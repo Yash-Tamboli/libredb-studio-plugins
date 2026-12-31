@@ -88,15 +88,17 @@ Each session uses the full result of the existing `SELECT version() as version` 
 Detection adds no queries, reads no settings and creates no objects.
 It does not change ordinary transaction support or DML rollback.
 
-The session omits `transactionalDdl` only for a recognised PostgreSQL build string.
+The session omits `transactionalDdl` for recognised native and hosted PostgreSQL builds.
 After `PostgreSQL` and a numeric release, the Unix form gives the build target, compiler and bit width, and the Windows form gives the Visual C++ build and bit width.
-An optional tag after the release may name Debian or Ubuntu with its package version, Homebrew, Postgres.app or a lowercase hexadecimal revision of 7 to 40 digits.
-The full text must contain no control characters or markers for CockroachDB, YugabyteDB (including `-YB-`), RisingWave, Materialize, Cloudberry or Greenplum.
+An optional tag after the release may name Debian, Ubuntu or Raspbian with its package version, Homebrew, Postgres.app or a lowercase hexadecimal revision of 7 to 40 digits.
+The [compatible builds reviewed in PR #474](https://github.com/libredb/libredb-studio-plugins/pull/474) also keep the manifest behaviour when the release identifies Percona Server for PostgreSQL, OrioleDB, Greenplum Database or Apache Cloudberry (also reported as Cloudberry Database).
+Greenplum and Cloudberry may include a compilation timestamp after the bit width.
+The full text must contain no control characters or markers for CockroachDB, YugabyteDB (including `-YB-`), RisingWave or Materialize.
 A server that reports exactly the same text as native PostgreSQL cannot be distinguished this way.
 
-All other sessions state `transactionalDdl: "not-guaranteed"`, including CockroachDB and YugabyteDB regardless of settings, failed or inconclusive reads, and the agent read-only profile, which skips this probe.
+All other sessions state `transactionalDdl: "not-guaranteed"`, including unknown servers, CockroachDB and YugabyteDB regardless of settings, failed or inconclusive reads, and the agent read-only profile, which skips this probe.
 See the [measurements and agreed policy](https://github.com/libredb/libredb-studio/issues/3870#issuecomment-8077796945).
-The fixtures in `tests/unit/transactional-ddl.test.ts` cite each build string, including Aurora, RDS, Azure Database for PostgreSQL, Google Cloud SQL, Neon and Supabase.
+The fixtures in `tests/unit/transactional-ddl.test.ts` cite native and hosted build strings, including Aurora, RDS, Azure Database for PostgreSQL, Google Cloud SQL, Neon and Supabase.
 
 ## What it refuses
 
