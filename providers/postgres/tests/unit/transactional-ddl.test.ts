@@ -21,6 +21,8 @@ import manifest from "../../libredb-provider.json" with { type: "json" };
 import { refinementOf } from "../../src/provider";
 import { classifyTransactionalDdl } from "../../src/transactional-ddl";
 
+import { COMPATIBLE_VERSIONS, PARTIAL_VERSIONS } from "../fixtures/compatible-versions";
+
 const DECLARED_CALLS = composeCalls(manifest.calls as Calls);
 
 interface VersionFixture {
@@ -203,6 +205,7 @@ const REAL_NOT_GUARANTEED: readonly VersionFixture[] = [
 ];
 
 const REAL_COMPATIBLE_BUILDS: readonly VersionFixture[] = [
+  ...COMPATIBLE_VERSIONS,
   {
     server: "Cloudberry Database 1.5.2",
     version:
@@ -280,6 +283,54 @@ describe("classifyTransactionalDdl", () => {
 
   test.each(REAL_COMPATIBLE_BUILDS)("omits transactionalDdl for compatible build: $server ($source)", ({ version }) => {
     expect(classifyTransactionalDdl(version)).toBeUndefined();
+  });
+
+  test.each(PARTIAL_VERSIONS)("omits transactionalDdl for partial fixture: $server ($source)", ({ version }) => {
+    expect(classifyTransactionalDdl(version)).toBeUndefined();
+  });
+
+  test("accepts synthetic variants with no repeated release, no builder or another builder", () => {
+    const [oriole, greenplum] = PARTIAL_VERSIONS;
+    expect(classifyTransactionalDdl(oriole.version.replace(" 18.6 on", " on"))).toBeUndefined();
+    expect(classifyTransactionalDdl(greenplum.version.replace(" Bhuvnesh C.", ""))).toBeUndefined();
+    expect(classifyTransactionalDdl(greenplum.version.replace("Bhuvnesh C.", "Alice B."))).toBeUndefined();
+  });
+
+  test("rejects malformed product metadata and misplaced suffixes", () => {
+    const unix = " on linux, compiled by gcc, 64-bit";
+    const oriole = "PostgreSQL 18.6 OrioleDB beta 19 PGTAG=patches18_2";
+    const greenplum = "PostgreSQL 12.12 (Greenplum Database 7.1.0 build ";
+    const commit = "commit:" + "a".repeat(40);
+    const compiled = " compiled on Dec 30 2026 08:37:37";
+    const dev = greenplum + "dev)" + unix + compiled;
+    for (const version of [
+      "PostgreSQL 16.16 - Percona Distributions" + unix,
+      "PostgreSQL 16.16 - Unknown - Percona Distribution" + unix,
+      "PostgreSQL 16.16 on percona-linux, compiled by gcc, 64-bit",
+      oriole.replace("patches18_2", "...") + unix,
+      oriole + " alpine: build:bad 18.6" + unix,
+      oriole + " build:bad 18.6" + unix,
+      oriole + " 18.6 build:2026-12-30T21:06:19+00:00" + unix,
+      PARTIAL_VERSIONS[0].version.replace(" 18.6 on", " 18.5 on"),
+      greenplum + "commit:)" + unix,
+      greenplum + commit.slice(0, -1) + ")" + unix,
+      greenplum + commit.slice(0, -1) + "z)" + unix,
+      greenplum + "dev Open Source)" + unix,
+      greenplum + commit + ") Open Source" + unix,
+      "PostgreSQL 14.4 (Apache Cloudberry 2.1.0 build " + commit + " Open Source)" + unix,
+      "PostgreSQL 14.4 (Cloudberry Database 2.1.0 build dev)" + unix + compiled + " Alice B.",
+      dev + " arbitrary text",
+      dev + " Alice B",
+      dev + " Alice B. extra",
+      dev + " Alice B.; SELECT 1",
+      dev + " Alice B.\u0000",
+      dev + " Alice B.\r",
+      dev + " Alice B.\n",
+      dev + " Alice\tB.",
+      dev.replace("gcc", "gcc (yUgAbYtE)") + " Alice B.",
+    ]) {
+      expect(classifyTransactionalDdl(version), version).toBe("not-guaranteed");
+    }
   });
 
   test.each(REAL_NOT_GUARANTEED)(

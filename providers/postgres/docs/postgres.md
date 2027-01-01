@@ -92,7 +92,11 @@ The session omits `transactionalDdl` for recognised native and hosted PostgreSQL
 After `PostgreSQL` and a numeric release, the Unix form gives the build target, compiler and bit width, and the Windows form gives the Visual C++ build and bit width.
 An optional tag after the release may name Debian, Ubuntu or Raspbian with its package version, Homebrew, Postgres.app or a lowercase hexadecimal revision of 7 to 40 digits.
 The [compatible builds reviewed in PR #474](https://github.com/libredb/libredb-studio-plugins/pull/474) also keep the manifest behaviour when the release identifies Percona Server for PostgreSQL, OrioleDB, Greenplum Database or Apache Cloudberry (also reported as Cloudberry Database).
+Older Percona builds may identify themselves solely as `- Percona Distribution`.
+OrioleDB beta builds may repeat the PostgreSQL release immediately after the build timestamp.
+Greenplum accepts a `commit:` build identifier with 40 lowercase hexadecimal digits, optionally followed by ` Open Source` inside the parentheses.
 Greenplum and Cloudberry may include a compilation timestamp after the bit width.
+On Greenplum a given name and surname initial may follow that timestamp.
 The full text must contain no control characters or markers for CockroachDB, YugabyteDB (including `-YB-`), RisingWave or Materialize.
 A server that reports exactly the same text as native PostgreSQL cannot be distinguished this way.
 

@@ -15,16 +15,26 @@ const NATIVE_POSTGRES_VERSION = new RegExp(
   `^PostgreSQL ${RELEASE}(?: \\(${NATIVE_VERSION_TAG}\\))?(?:${UNIX_BUILD}|${WINDOWS_BUILD})$`,
 );
 
-const PERCONA = `- Percona Server for PostgreSQL ${RELEASE}(?: - Percona Distribution)?`;
-const ORIOLE = /OrioleDB beta \d+ PGTAG=[\w.-]+(?: [\w.-]+:[\w.+:-]+)*/.source;
-const COMPATIBLE_VERSION = new RegExp(`^PostgreSQL ${RELEASE} (?:${PERCONA}|${ORIOLE})${UNIX_BUILD}$`);
+const PERCONA = `- Percona (?:Distribution|Server for PostgreSQL ${RELEASE}(?: - Percona Distribution)?)`;
+// OrioleDB's docker/Dockerfile repeats the PostgreSQL release after the ISO build time for testgres.
+const ORIOLE = /OrioleDB beta \d+ PGTAG=\w[\w.-]*(?: alpine:\d+\.\d+\+[\w.-]+)?/.source;
+const BUILD_TIME = / build:\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}/.source;
+const COMPATIBLE_VERSION = new RegExp(
+  `^PostgreSQL (${RELEASE}) (?:${PERCONA}|${ORIOLE}(?:${BUILD_TIME}(?: \\1)?)?)${UNIX_BUILD}$`,
+);
 
-// Greenplum and Cloudberry can append the compilation date and time to the usual Unix build.
-const PRODUCT_BUILD =
-  /(?:Greenplum Database|Apache Cloudberry|Cloudberry Database) \d+(?:\.\d+)+(?:[-+][\w.-]+)? build [\w.-]+/.source;
+const PRODUCT_BUILD = /\d+(?:\.\d+)+(?:[-+][\w.-]+)? build /.source;
+const BUILD_ID = /[\w.-]+/.source;
 const COMPILED_ON = / compiled on [A-Z][a-z]{2} {1,2}\d{1,2} \d{4} \d{2}:\d{2}:\d{2}/.source;
-const GREENPLUM_OR_CLOUDBERRY = new RegExp(
-  `^PostgreSQL ${RELEASE} \\(${PRODUCT_BUILD}\\)${UNIX_BUILD}(?:${COMPILED_ON})?$`,
+const CLOUDBERRY = new RegExp(
+  `^PostgreSQL ${RELEASE} \\((?:Apache Cloudberry|Cloudberry Database) ${PRODUCT_BUILD}${BUILD_ID}\\)${UNIX_BUILD}(?:${COMPILED_ON})?$`,
+);
+
+// Greenplum's version.c appends a name after the compilation timestamp.
+const GREENPLUM_BUILD = `(?:${BUILD_ID}|commit:[0-9a-f]{40}(?: Open Source)?)`;
+const BUILDER = / [A-Z][a-z]{1,39} [A-Z]\./.source;
+const GREENPLUM = new RegExp(
+  `^PostgreSQL ${RELEASE} \\(Greenplum Database ${PRODUCT_BUILD}${GREENPLUM_BUILD}\\)${UNIX_BUILD}(?:${COMPILED_ON}(?:${BUILDER})?)?$`,
 );
 
 /** Control characters, including CR and LF, rejected anywhere in a recognized version string. */
@@ -46,7 +56,8 @@ export function classifyTransactionalDdl(version: string | undefined): Transacti
   }
   return NATIVE_POSTGRES_VERSION.test(version) ||
     COMPATIBLE_VERSION.test(version) ||
-    GREENPLUM_OR_CLOUDBERRY.test(version)
+    GREENPLUM.test(version) ||
+    CLOUDBERRY.test(version)
     ? undefined
     : "not-guaranteed";
 }
