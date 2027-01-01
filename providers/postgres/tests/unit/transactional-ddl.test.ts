@@ -100,6 +100,17 @@ const REAL_NATIVE_POSTGRES: readonly VersionFixture[] = [
     source: "https://neon.com/postgresql/administration/version",
   },
   {
+    server: "PostgreSQL 18beta1 (Alpine, measured: ROLLBACK undoes its DDL)",
+    version: "PostgreSQL 18beta1 on x86_64-pc-linux-musl, compiled by gcc (Alpine 14.2.0) 14.2.0, 64-bit",
+    source: "SELECT version() on the postgres:18beta1-alpine image",
+  },
+  {
+    server: "PostgreSQL 9.6.24 (Debian PGDG, the tag after the target, measured: ROLLBACK undoes its DDL)",
+    version:
+      "PostgreSQL 9.6.24 on x86_64-pc-linux-gnu (Debian 9.6.24-1.pgdg90+1), compiled by gcc (Debian 6.3.0-18+deb9u1) 6.3.0 20170516, 64-bit",
+    source: "SELECT version() on the postgres:9.6 image",
+  },
+  {
     server: "Citus on PostgreSQL 15.7",
     version: "PostgreSQL 15.7 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 4.8.5 20150623 (Red Hat 4.8.5-44), 64-bit",
     source: "https://github.com/citusdata/citus/issues/7633",
@@ -385,6 +396,28 @@ describe("classifyTransactionalDdl", () => {
       expect(classifyTransactionalDdl(value)).toBe("not-guaranteed");
     }
     expect(classifyTransactionalDdl(123 as unknown as string | undefined)).toBe("not-guaranteed");
+  });
+
+  test("accepts each form of a release before its first stable one, and only as PostgreSQL writes it", () => {
+    const build = " on x86_64-pc-linux-gnu, compiled by gcc (GCC) 14.2.1, 64-bit";
+    for (const release of ["19devel", "19beta2", "19rc1"]) {
+      expect(classifyTransactionalDdl("PostgreSQL " + release + build), release).toBeUndefined();
+    }
+    expect(
+      classifyTransactionalDdl("PostgreSQL 19beta1 (Debian 19~beta1-1.pgdg13+1)" + build),
+      "a beta of the PGDG packages",
+    ).toBeUndefined();
+    for (const release of ["19", "19beta", "19alpha1", "19.1beta1", "19beta1-YB-2026.1.0.0-b0"]) {
+      expect(classifyTransactionalDdl("PostgreSQL " + release + build), release).toBe("not-guaranteed");
+    }
+  });
+
+  test("accepts a distribution's tag after the target, and no other text there", () => {
+    const withTag = (tag: string) => "PostgreSQL 9.6.24 on x86_64-pc-linux-gnu (" + tag + "), compiled by gcc, 64-bit";
+    expect(classifyTransactionalDdl(withTag("Ubuntu 9.6.24-1.pgdg18.04+1"))).toBeUndefined();
+    for (const tag of ["UnknownFork 1.0", "Greenplum Database 6.8.1 build dev", "Debian"]) {
+      expect(classifyTransactionalDdl(withTag(tag)), tag).toBe("not-guaranteed");
+    }
   });
 
   test("handles synthetic meson builds and 32-bit native PostgreSQL strings", () => {

@@ -9,10 +9,15 @@ const RELEASE = /\d+\.\d+(?:\.\d+)?/.source;
 const NATIVE_VERSION_TAG = /(?:(?:Debian|Ubuntu|Raspbian) [0-9][0-9A-Za-z.+~:-]*|Homebrew|Postgres\.app|[0-9a-f]{7,40})/
   .source;
 
-const UNIX_BUILD = / on [A-Za-z0-9_.-]+, compiled by \S[^,\r\n]*, (?:32|64)-bit/.source;
+const TARGET = / on [A-Za-z0-9_.-]+/.source;
+const COMPILER = /, compiled by \S[^,\r\n]*, (?:32|64)-bit/.source;
+const UNIX_BUILD = `${TARGET}${COMPILER}`;
 const WINDOWS_BUILD = /, compiled by Visual C\+\+ build \d+, (?:32|64)-bit/.source;
+const PRERELEASE = /\d+(?:devel|beta\d+|rc\d+)/.source;
+// Debian's packages up to PostgreSQL 9.6 write their tag after the target, later ones after the release.
+const NATIVE_TAG = `(?: \\(${NATIVE_VERSION_TAG}\\))?`;
 const NATIVE_POSTGRES_VERSION = new RegExp(
-  `^PostgreSQL ${RELEASE}(?: \\(${NATIVE_VERSION_TAG}\\))?(?:${UNIX_BUILD}|${WINDOWS_BUILD})$`,
+  `^PostgreSQL (?:${RELEASE}|${PRERELEASE})${NATIVE_TAG}(?:${TARGET}${NATIVE_TAG}${COMPILER}|${WINDOWS_BUILD})$`,
 );
 
 const PERCONA = `- Percona (?:Distribution|Server for PostgreSQL ${RELEASE}(?: - Percona Distribution)?)`;
