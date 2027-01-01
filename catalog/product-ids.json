@@ -136,6 +136,7 @@
   "timescaledb": "TimescaleDB",
   "trino": "Trino",
   "valkey": "Valkey",
+  "victorialogs": "VictoriaLogs",
   "victoriametrics": "VictoriaMetrics",
   "vitess": "Vitess",
   "weaviate": "Weaviate",
