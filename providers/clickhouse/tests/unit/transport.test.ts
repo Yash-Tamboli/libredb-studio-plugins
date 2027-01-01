@@ -193,6 +193,7 @@ describe("the ClickHouseTransport contract", () => {
     // Declared types are carried verbatim (spec 1.7), wrappers included.
     columnTypes: { id: "Int32", big: "UInt64" },
     executionTimeMs: 3,
+    stats: {},
     mutationCount: 0,
     rawText: null,
   };
@@ -230,6 +231,7 @@ describe("the ClickHouseTransport contract", () => {
       fieldNames: null,
       columnTypes: null,
       executionTimeMs: 1,
+      stats: {},
       mutationCount: 0,
       rawText: "1\n",
     });

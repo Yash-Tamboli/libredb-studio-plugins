@@ -35,6 +35,7 @@ function answer(overrides: Partial<ClickHouseQueryResult> = {}): ClickHouseQuery
     fieldNames: ["id"],
     columnTypes: { id: "UInt64" },
     executionTimeMs: 4.4,
+    stats: {},
     mutationCount: 0,
     rawText: null,
     ...overrides,

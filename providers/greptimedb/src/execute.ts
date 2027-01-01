@@ -45,6 +45,12 @@ const CLOSED = {
   cancelled: "The statement was cancelled.",
   timeout: "The statement took longer than its time, so it was ended.",
 } as const;
+/** Said of a read that is stopped before its first rows came, while the server may still be computing them. */
+const GOES_ON = "The connection to the server was closed, and the server may go on computing it for some time.";
+const READ_CLOSED = {
+  cancelled: `The statement was cancelled. ${GOES_ON}`,
+  timeout: `The statement took longer than its time. ${GOES_ON}`,
+} as const;
 const WRITE_CLOSED =
   "The connection to the server was closed. An INSERT or DELETE ends there and keeps the rows it changed by then; a CREATE, ALTER or DROP is carried out. Look at the data before you run it again.";
 const MAY_HAVE_RUN = "The statement may have been carried out. Look at the data before you run it again.";
@@ -67,7 +73,7 @@ function timeOf(ctx: CallContext, bound = Number.POSITIVE_INFINITY): number {
 
 /** One statement on its way, and what its failures mean. */
 class Run {
-  /** Whether the statement is known to change nothing, so that closing its connection is its end. */
+  /** Whether the statement is known to change nothing, so that nothing of it is left behind a stop. */
   private readonly isRead: boolean;
   /** Whether the stop is known to have ended the statement. */
   wasStopped = false;
@@ -110,9 +116,10 @@ class Run {
     const { kind, message, facts } = failure;
     const isHarmless = isReading || this.isRead;
     if (reason !== undefined && kind === "cancelled") {
-      this.wasStopped = facts.neverSent === true || isHarmless;
+      this.wasStopped = facts.neverSent === true || isReading;
       if (facts.neverSent === true) return new GreptimedbError(reason, NEVER_SENT[reason]);
-      if (isHarmless) return new GreptimedbError(reason, CLOSED[reason]);
+      if (isReading) return new GreptimedbError(reason, CLOSED[reason]);
+      if (this.isRead) return new GreptimedbError(reason, READ_CLOSED[reason]);
       return new GreptimedbError(reason === "timeout" ? reason : "connection", WRITE_CLOSED);
     }
     if (this.isPlan && facts.code === NO_REASON_CODE) return new GreptimedbError("query", NO_PLAN);

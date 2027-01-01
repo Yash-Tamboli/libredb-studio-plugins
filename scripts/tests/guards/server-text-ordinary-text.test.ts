@@ -47,6 +47,8 @@ const MIN_CORPUS_TEXTS: Readonly<Record<string, number>> = {
   consul: 185,
   // Measured on 2026-12-28.
   couchdb: 310,
+  // Measured on 2026-12-30.
+  cubrid: 1_030,
   // Measured on 2026-12-30: no capture, but failures written after the server's and the names of the function reference.
   dremio: 395,
   // Measured on 2026-12-29.
@@ -55,6 +57,8 @@ const MIN_CORPUS_TEXTS: Readonly<Record<string, number>> = {
   exasol: 520,
   firestore: 490,
   gnmi: 330,
+  // Measured on 2027-01-01.
+  graylog: 380,
   // Measured on 2026-12-30.
   greptimedb: 505,
   harper: 1_660,
@@ -68,6 +72,10 @@ const MIN_CORPUS_TEXTS: Readonly<Record<string, number>> = {
   // Measured on 2026-12-30: no capture, but the names, statements and errors written by hand for the package's tests.
   iris: 390,
   kubernetes: 900,
+  // Measured on 2027-01-01: no capture, but the names of the attributes of three servers' schemas.
+  ldap: 2_360,
+  // Measured on 2027-01-01.
+  loki: 208,
   // Measured on 2026-12-29.
   manticore: 230,
   // Measured on 2026-12-29.
@@ -93,11 +101,19 @@ const MIN_CORPUS_TEXTS: Readonly<Record<string, number>> = {
   solr: 220,
   // Measured on 2026-12-29.
   spanner: 1_700,
+  // Measured on 2027-01-01.
+  sparql: 350,
   // Measured on 2026-12-29.
   surrealdb: 1_380,
   // Measured on 2026-12-29.
   tdengine: 415,
   thethingsstack: 500,
+  // Measured on 2026-12-30.
+  timeplus: 480,
+  // Measured on 2027-01-01.
+  typesense: 208,
+  // Measured on 2027-01-01.
+  victorialogs: 185,
   weaviate: 2_300,
 };
 
@@ -116,9 +132,13 @@ const MIN_READABLE_TEXTS: Readonly<Record<string, number>> = {
   consul: 93,
   // Measured on 2026-12-28.
   couchdb: 115,
+  // Measured on 2026-12-30.
+  cubrid: 30,
   databend: 270,
   firestore: 72,
   gnmi: 34,
+  // Measured on 2027-01-01.
+  graylog: 70,
   // Measured on 2026-12-30.
   greptimedb: 180,
   harper: 400,
@@ -128,6 +148,8 @@ const MIN_READABLE_TEXTS: Readonly<Record<string, number>> = {
   // Measured on 2026-12-29.
   iotdb: 19,
   kubernetes: 300,
+  // Measured on 2027-01-01.
+  loki: 54,
   // Measured on 2026-12-29.
   manticore: 108,
   // Measured on 2026-12-29.
@@ -149,8 +171,16 @@ const MIN_READABLE_TEXTS: Readonly<Record<string, number>> = {
   // Measured on 2026-12-29.
   spanner: 440,
   spark: 240,
+  // Measured on 2027-01-01.
+  sparql: 157,
   // Measured on 2026-12-29.
   surrealdb: 230,
+  // Measured on 2026-12-30.
+  timeplus: 246,
+  // Measured on 2027-01-01.
+  typesense: 69,
+  // Measured on 2027-01-01.
+  victorialogs: 60,
   weaviate: 300,
 };
 
@@ -166,6 +196,7 @@ const READABLE_TOO_FEW: Readonly<Record<string, string>> = {
   exasol: "its fixtures hold no text with a JSON escape, measured on 2026-12-30",
   hive: "its captures hold 12 texts with a JSON escape or a dropped control character, measured on 2026-12-28",
   iris: "its fixtures hold 9 texts with a JSON escape, measured on 2026-12-30",
+  ldap: "its fixture holds no text with a JSON escape, measured on 2027-01-01",
   redshift: "its fixtures hold four texts with a JSON escape, measured on 2026-12-29",
   saphana: "its captures hold eight texts with a dropped control character or a JSON escape, measured on 2026-12-28",
   tdengine: "its captures hold two texts with a JSON escape, measured on 2026-12-29",

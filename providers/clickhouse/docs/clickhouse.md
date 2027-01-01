@@ -35,6 +35,11 @@ The manifest states `limit-offset` paging, and a statement that ends in `FORMAT 
 The result format is a request parameter (`default_format=JSONCompact`), and a statement that chooses its own format is answered as one text column (`src/results.ts`).
 64-bit integers and decimals are asked for quoted, so they arrive as their exact digits; a float's `nan`, `inf` and `-inf` arrive as their words; column types are the server's, verbatim.
 A write's row count is the `X-ClickHouse-Summary` header's `written_rows`, which is zero for a queued mutation such as `ALTER TABLE ... UPDATE`.
+The `X-ClickHouse-Summary` header carries written rows and bytes, memory usage of a write (ClickHouse 25.11+), the rows to read and the elapsed time; a write with no body takes all its counters from it.
+A finished JSON answer takes its rows read, bytes read, result rows and rows before a LIMIT from its envelope.
+A large answer and a statement with its own `FORMAT` show only `Rows to read`; zero counters are left out.
+Each figure is a `QueryStat` with its own label and an optional `inline` mark, so Studio draws the figures the provider describes and knows no ClickHouse counter.
+The strip under the tabs writes the figures marked `inline` compactly; the hover title names every figure the server reported.
 A failure while the answer streams still answers status 200, and the server then closes the connection behind its message; the reader finds the `X-ClickHouse-Exception-Tag` fence and raises the exception with its code.
 With `http_write_exception_in_output_format` on, the server ends the JSON answer regularly instead and writes the exception into it, as its member `exception`; the reader raises that one the same way.
 The setting is off by default on 26.7.1.1315, and on by default on 24.8.14.39 and 25.3.14.14 (measured).

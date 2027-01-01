@@ -70,7 +70,15 @@ const WIRE_TOKENS = [
  * would fire on legitimate SQL. Reading one off a payload is still a leak: the
  * neutral result calls them `mutationCount` and `executionTimeMs`.
  */
-const ENVELOPE_FIELDS = new Set(["written_rows", "statistics"]);
+const ENVELOPE_FIELDS = new Set([
+  "written_rows",
+  "statistics",
+  "read_rows",
+  "read_bytes",
+  "written_bytes",
+  "total_rows_to_read",
+  "memory_usage",
+]);
 
 /** Everything the transport must speak, and nothing else may. */
 const WIRE_VOCABULARY = [...WIRE_TOKENS, ...ENVELOPE_FIELDS];

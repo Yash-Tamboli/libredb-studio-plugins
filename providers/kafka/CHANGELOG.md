@@ -1,5 +1,19 @@
 # @libredb/provider-kafka
 
+## 0.1.23
+
+### Patch Changes
+
+- dc41891: Confluent Platform is listed as a measured product, on its community broker, with notes on what to know there.
+
+## 0.1.22
+
+### Patch Changes
+
+- Updated dependencies [1ebb710]
+- Updated dependencies [d243716]
+  - @libredb/provider-sdk@0.22.0
+
 ## 0.1.21
 
 ### Patch Changes

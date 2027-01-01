@@ -1,5 +1,19 @@
 # @libredb/provider-mqtt
 
+## 0.1.24
+
+### Patch Changes
+
+- 8802a8a: HiveMQ CE and NanoMQ are listed as measured products, with notes on what to know there.
+
+## 0.1.23
+
+### Patch Changes
+
+- Updated dependencies [1ebb710]
+- Updated dependencies [d243716]
+  - @libredb/provider-sdk@0.22.0
+
 ## 0.1.22
 
 ### Patch Changes

@@ -68,6 +68,16 @@
         "tests/live/live-checks.ts"
       ]
     },
+    "providers/cubrid": {
+      "entry": [
+        "tests/**/*.test.ts",
+        "tests/live/*.ts",
+        "tests/helpers/bounds-child.ts",
+        "tests/helpers/charset-child.ts",
+        "tests/helpers/decode-child.ts",
+        "tests/helpers/held-child.ts"
+      ]
+    },
     "providers/d1": {
       "entry": [
         "tests/**/*.test.ts"
@@ -174,6 +184,12 @@
         "tests/live/*.ts"
       ]
     },
+    "providers/graylog": {
+      "entry": [
+        "tests/**/*.test.ts",
+        "tests/live/live-checks.ts"
+      ]
+    },
     "providers/greptimedb": {
       "entry": ["tests/**/*.test.ts", "tests/live/live-checks.ts"]
     },
@@ -230,6 +246,13 @@
         "tests/**/*.test.ts"
       ]
     },
+    "providers/ldap": {
+      "entry": [
+        "tests/**/*.test.ts",
+        "tests/helpers/bounds-child.ts",
+        "tests/live/checks.ts"
+      ]
+    },
     "providers/libredb": {
       "entry": [
         "tests/**/*.test.ts",
@@ -239,6 +262,35 @@
     "providers/libsql": {
       "entry": [
         "tests/**/*.test.ts"
+      ]
+    },
+    "providers/loki": {
+      "entry": [
+        "tests/**/*.test.ts",
+        "tests/live/live-checks.ts"
+      ]
+    },
+    "providers/sparql": {
+      "entry": [
+        "tests/**/*.test.ts",
+        "tests/helpers/answer-memory.ts",
+        "tests/helpers/gate-time.ts",
+        "tests/helpers/readers.ts",
+        "tests/live/live-checks.ts"
+      ]
+    },
+    "providers/typesense": {
+      "entry": [
+        "tests/**/*.test.ts",
+        "tests/helpers/held-key-probe.ts",
+        "tests/live/listener.mjs",
+        "tests/live/live-checks.ts"
+      ]
+    },
+    "providers/victorialogs": {
+      "entry": [
+        "tests/**/*.test.ts",
+        "tests/live/live-checks.ts"
       ]
     },
     "providers/manticore": {
@@ -490,6 +542,9 @@
         "tests/**/*.test.ts",
         "tests/live/live-checks.ts"
       ]
+    },
+    "providers/timeplus": {
+      "entry": ["tests/**/*.test.ts", "tests/live/live-checks.ts"]
     },
     "providers/trino": {
       "entry": [

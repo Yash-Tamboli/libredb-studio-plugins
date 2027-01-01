@@ -159,6 +159,7 @@ export {
   checkSourceAnswer,
   checkTreeAnswer,
   checkUploadAnswer,
+  STAT_TEXT_MAX,
 } from "./answers";
 export { cautionText, checkOpenCautions, type NamedCaution, type OpenCautionsCheck } from "./cautions";
 export type { SocketEgress } from "./egress";

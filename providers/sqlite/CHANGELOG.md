@@ -1,5 +1,19 @@
 # @libredb/provider-sqlite
 
+## 0.3.14
+
+### Patch Changes
+
+- 7d9a400: The document tells how to open Home Assistant's history, while it runs or as a copy, with three statements to start from.
+
+## 0.3.13
+
+### Patch Changes
+
+- Updated dependencies [1ebb710]
+- Updated dependencies [d243716]
+  - @libredb/provider-sdk@0.22.0
+
 ## 0.3.12
 
 ### Patch Changes

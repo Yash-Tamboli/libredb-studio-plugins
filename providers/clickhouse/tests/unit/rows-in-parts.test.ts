@@ -225,6 +225,29 @@ describe("the first part", () => {
     expect(byBytes.rows).toHaveLength(4);
   });
 
+  test("of a large answer still coming reports no counter the early summary header only snapshotted", async () => {
+    const headers: Headers = {
+      "x-clickhouse-format": "JSONCompact",
+      "x-clickhouse-summary": JSON.stringify({
+        read_rows: "73728",
+        read_bytes: "6460570",
+        written_rows: "0",
+        written_bytes: "0",
+        total_rows_to_read: "3000000",
+        result_rows: "0",
+        result_bytes: "0",
+        elapsed_ns: "5294407",
+      }),
+      "x-clickhouse-exception-tag": TAG,
+    };
+    const small = Buffer.from(row.repeat(1000));
+    const { rows, coming, stats } = await readInParts(answerOf(repeated(head, small, 20, "[2]]}"), headers), true);
+
+    expect(rows).toHaveLength(ROW_QUEUE_ROWS);
+    expect(coming).not.toBeNull();
+    expect(stats).toEqual({ totalRowsToRead: 3_000_000 });
+  });
+
   test("the rows after it are skipped, and a statement that may write is never let go of", async () => {
     const small = Buffer.from(row.repeat(1000));
     const answer = answerOf(repeated(head, small, 20, "[2]]}"));

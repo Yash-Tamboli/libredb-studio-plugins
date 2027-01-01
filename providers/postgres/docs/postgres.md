@@ -1,7 +1,7 @@
 # PostgreSQL
 
 `@libredb/provider-postgres` connects LibreDB Studio to PostgreSQL and to servers that speak its wire protocol, through the `pg` driver.
-The manifest's `compatibility` lists each product it was probed against, with what differs there: PostgreSQL 18.4, Citus, CockroachDB, Materialize, RisingWave, OrioleDB, TimescaleDB, YugabyteDB, Apache Cloudberry, Greenplum 7, AlloyDB Omni, ParadeDB and Percona Distribution for PostgreSQL.
+The manifest's `compatibility` lists each product it was probed against, with what differs there: PostgreSQL 18.4, Citus, CockroachDB, Materialize, RisingWave, OrioleDB, TimescaleDB, YugabyteDB, Apache Cloudberry, Greenplum 7, AlloyDB Omni, ParadeDB, Percona Distribution for PostgreSQL, Neon, Supabase, PostGIS, pgvector and Apache AGE.
 
 ## Connection fields
 
@@ -68,7 +68,7 @@ An SSH tunnel is offered.
 - A connection on which one statement read more than 4 MiB is closed after it, or after a later statement where a transaction is open on it or the statement still runs after a `query_timeout` of the connection string gave up on it: the kernel keeps a receive buffer of up to 32 MiB for such a connection, which counts as Studio's memory.
   What a `SET` or a temporary table left in that session ends with it, as it does where the pool closes an idle connection.
 - Slow queries are read from `pg_stat_statements`, in the column names the installed version of the extension has: PostgreSQL 13 ships the one that renamed them.
-- The manifest's `discovery` recognises the `postgres`, `postgis/postgis`, `timescale/timescaledb`, `timescale/timescaledb-ha` and `pgvector/pgvector` container images, and its `resourceDiscovery` maps CloudNativePG, EDB Postgres for Kubernetes and Crunchy PGO clusters (`src/resource-discovery.ts`).
+- The manifest's `discovery` recognises the `postgres`, `postgis/postgis`, `timescale/timescaledb`, `timescale/timescaledb-ha`, `pgvector/pgvector` and `apache/age` container images, and its `resourceDiscovery` maps CloudNativePG, EDB Postgres for Kubernetes and Crunchy PGO clusters (`src/resource-discovery.ts`).
 
 ## Maintenance probe caching
 
@@ -148,7 +148,8 @@ So the functions a statement names are first looked up in `pg_proc`, inside its 
 
 - a `VOLATILE` function of the server or of an extension, unless it is on the package's list of those that only read (`src/reading-functions.ts`);
 - a `VOLATILE` function of the database's own that runs with its owner's rights (`SECURITY DEFINER`) or is written in an untrusted language; one that only reads can be declared `STABLE`;
-- `crosstab`, `connectby` and `xpath_table`, which run a statement given to them as a text.
+- `crosstab`, `connectby` and `xpath_table`, which run a statement given to them as a text;
+- PostGIS's `ST_FindExtent`, `ST_MapAlgebra`, `ST_MapAlgebraExpr`, `ST_MapAlgebraFct`, `ST_MapAlgebraFctNgb`, `ST_ValueCount`, `ST_ValuePercent`, `TotalTopologySize`, `standardize_address` and `debug_standardize_address`, and `_ST_MapAlgebra` and `_ST_ValueCount` behind them, which run a name, an expression or a function given to them; a form of these that takes a raster alone is refused with them.
 
 The name decides: one before a parenthesis stands for every function of that name in the database, in whatever schema, and one after a dot, as in `x.f`, for those the search path finds.
 The alias of a table with a list of columns, as in `AS v(a)`, counts as such a name too.

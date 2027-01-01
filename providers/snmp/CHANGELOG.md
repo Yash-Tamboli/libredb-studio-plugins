@@ -1,5 +1,20 @@
 # @libredb/provider-snmp
 
+## 0.1.24
+
+### Patch Changes
+
+- Updated dependencies [1ebb710]
+- Updated dependencies [d243716]
+  - @libredb/provider-sdk@0.22.0
+
+## 0.1.23
+
+### Patch Changes
+
+- 4bb0984: The icon of SNMP is its own drawing again.
+  The icon of MTConnect was drawn under it, so the two showed on top of each other.
+
 ## 0.1.22
 
 ### Patch Changes

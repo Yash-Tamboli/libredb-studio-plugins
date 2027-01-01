@@ -68,6 +68,7 @@ import {
   stopOnAbort,
 } from "./cancel";
 import { pinnedDatabase, resolveConnection } from "./connection";
+import { statementStats } from "./stats";
 import {
   ClickHouseAuthenticationError,
   ClickHouseConfigError,
@@ -287,14 +288,18 @@ function executeAnswer(result: Omit<ClickHousePartsResult, "coming">, measuredMs
 /** The console answer of the one result `source`, with the time `executeAnswer` states. */
 function answerOf(
   source: ResultSource,
-  result: Pick<ClickHouseQueryResult, "executionTimeMs">,
+  result: Pick<ClickHouseQueryResult, "executionTimeMs" | "stats">,
   measuredMs: number,
 ): ExecuteAnswer {
   const reportedMs = Math.round(result.executionTimeMs);
+  const stats = statementStats(result.stats);
   return {
     results: [source],
     warnings: [],
     executionTimeMs: reportedMs > 0 ? reportedMs : measuredMs,
+    // The statement's figures (rows and bytes read, memory usage for writes, the result's rows, written rows and
+    // bytes, the rows expected and the rows before a LIMIT), each present only where the server reported it.
+    ...(stats.length > 0 && { stats }),
     pageApplied: false,
   };
 }
